@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mystic Arts Interface</title>
+    <style>
+        body { margin: 0; background: #000; overflow: hidden; font-family: 'Segoe UI', sans-serif; }
+        canvas { display: block; }
+        
+        #ui-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            pointer-events: none; color: #00d4ff;
+        }
+
+        #overlay {
+            background: rgba(0, 0, 0, 0.8);
+            padding: 2rem; border: 1px solid #ff9900;
+            text-align: center; pointer-events: auto;
+            border-radius: 8px; box-shadow: 0 0 20px #ff990055;
+        }
+
+        button {
+            background: #ff9900; border: none; padding: 10px 20px;
+            color: black; font-weight: bold; cursor: pointer;
+            margin-top: 15px; border-radius: 4px;
+        }
+
+        .video-feed {
+            position: absolute; bottom: 20px; right: 20px;
+            width: 200px; height: 150px; border: 2px solid #333;
+            transform: scaleX(-1); border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="ui-layer">
+    <div id="overlay">
+        <h2>Sling Ring Calibration</h2>
+        <p>Accessing the Mirror Dimension requires camera permissions.</p>
+        <button id="start-btn">INITIATE SPELL</button>
+    </div>
+</div>
+
+<video class="video-feed" autoplay playsinline></video>
+
+<script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+
+    // -- Setup Variables --
+    let scene, camera, renderer, composer, magicCircle, videoElement;
+    const startBtn = document.getElementById('start-btn');
+    const overlay = document.getElementById('overlay');
+
+    // -- Initialization --
+    function init() {
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 5;
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // Bloom Effect (The Magic Glow)
+        const renderScene = new RenderPass(scene, camera);
+        const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85);
+        bloomPass.threshold = 0.2;
+        bloomPass.strength = 2.0;
+        
+        composer = new EffectComposer(renderer);
+        composer.addPass(renderScene);
+        composer.addPass(bloomPass);
+
+        createMagicCircle();
+        animate();
+    }
+
+    function createMagicCircle() {
+        magicCircle = new THREE.Group();
+        
+        // Inner Rings
+        const geometry = new THREE.RingGeometry(1.8, 2, 64);
+        const material = new THREE.MeshBasicMaterial({ 
+            color: 0xffaa00, 
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.8 
+        });
+
+        const ring1 = new THREE.Mesh(geometry, material);
+        
+        // Add "Rune" particles or secondary geometry
+        const geo2 = new THREE.TorusGeometry(2.2, 0.02, 16, 100);
+        const ring2 = new THREE.Mesh(geo2, material);
+
+        // Add 12 "Spokes"
+        for(let i=0; i<12; i++) {
+            const spokeGeo = new THREE.BoxGeometry(0.1, 0.8, 0.01);
+            const spoke = new THREE.Mesh(spokeGeo, material);
+            const angle = (i / 12) * Math.PI * 2;
+            spoke.position.set(Math.cos(angle)*1.9, Math.sin(angle)*1.9, 0);
+            spoke.rotation.z = angle;
+            magicCircle.add(spoke);
+        }
+
+        magicCircle.add(ring1, ring2);
+        scene.add(magicCircle);
+        magicCircle.visible = false; // Hide until hand detected
+    }
+
+    // -- Hand Tracking Logic (Mocked logic for structure) --
+    async function setupCamera() {
+        videoElement = document.querySelector('.video-feed');
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        videoElement.srcObject = stream;
+        
+        overlay.style.display = 'none';
+        document.documentElement.requestFullscreen().catch(() => {});
+        
+        magicCircle.visible = true;
+        // In a production app, you'd initialize MediaPipe Hands here.
+        // For this demo, we'll simulate the circle following a point.
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        
+        if (magicCircle.visible) {
+            magicCircle.rotation.z += 0.01;
+            // Simulated subtle floating motion
+            magicCircle.position.y = Math.sin(Date.now() * 0.002) * 0.1;
+        }
+
+        composer.render();
+    }
+
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        composer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    startBtn.addEventListener('click', () => {
+        init();
+        setupCamera();
+    });
+
+</script>
+</body>
+</html>
